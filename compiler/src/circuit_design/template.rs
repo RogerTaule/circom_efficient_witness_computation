@@ -220,16 +220,11 @@ impl TemplateCodeInfo {
 	        component_offset(),
             COMPONENT_FATHER
         ));
+        // No subcomponents means no array. circom.hpp default-initializes the member to
+        // NULL and the destructor's `delete[] NULL` is a no-op.
         if self.number_of_components > 0{
             create_body.push(format!(
                 "{}->componentMemory[{}].subcomponents = new uint[{}]{{0}};",
-                CIRCOM_CALC_WIT,
-                component_offset(),
-                &self.number_of_components.to_string()
-            ));
-        } else{
-            create_body.push(format!(
-                "{}->componentMemory[{}].subcomponents = new uint[{}];",
                 CIRCOM_CALC_WIT,
                 component_offset(),
                 &self.number_of_components.to_string()

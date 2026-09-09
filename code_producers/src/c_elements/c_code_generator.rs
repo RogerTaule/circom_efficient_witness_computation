@@ -34,12 +34,19 @@ const G_COMPONENT_ID_TO_IO_SIGNAL: &str = "componentID2IOSignalInfo"; // type IO
 const G_TEMPLATE_INSTANCE_FUNCTIONS: &str = "listOfTemplateInstanceFunctions"; // type Circom_templateFunction*[TI]
 const G_TEMPLATE_MESSAGES: &str = "listOfTemplateMessages"; // type string[T]
 
+// Scratch arrays this size or smaller are declared on the stack. Indexing is [] either
+// way, so only the declaration changes.
+pub const MAX_STACK_SCRATCH_WORDS: usize = 1024;
+
 // Local to functions
 pub const L_INTERMEDIATE_COMPUTATIONS_STACK: &str = "expaux"; // type PFrElements[]
 pub fn declare_expaux(size: usize) -> CInstruction {
     format!("{} {}[{}]", T_FR_ELEMENT, L_INTERMEDIATE_COMPUTATIONS_STACK, size)
 }
 pub fn declare_64bit_expaux(size: usize) -> CInstruction {
+    if size <= MAX_STACK_SCRATCH_WORDS {
+        return format!("{} {}[{}]", T_U64, L_INTERMEDIATE_COMPUTATIONS_STACK, size);
+    }
     format!("std::unique_ptr<{}[]> {} = std::make_unique<{}[]>({})", T_U64, L_INTERMEDIATE_COMPUTATIONS_STACK, T_U64, size)
 }
 pub fn expaux(at: CInstruction) -> CInstruction {
@@ -62,6 +69,9 @@ pub fn declare_lvar(size: usize) -> CInstruction {
     format!("{} {}[{}]", T_FR_ELEMENT, L_VAR_STORAGE, size)
 }
 pub fn declare_64bit_lvar(size: usize) -> CInstruction {
+    if size <= MAX_STACK_SCRATCH_WORDS {
+        return format!("{} {}[{}]", T_U64, L_VAR_STORAGE, size);
+    }
     format!("std::unique_ptr<{}[]> {} = std::make_unique<{}[]>({})", T_U64, L_VAR_STORAGE, T_U64, size)
 }
 pub fn declare_lvar_pointer() -> CInstruction {
@@ -134,8 +144,9 @@ pub fn component_offset() -> CInstruction {
 }
 
 pub const COMPONENT_NAME: &str = "componentName";
+// By reference: _create only copies it into componentMemory.
 pub fn declare_component_name() -> CInstruction {
-    format!("std::string {}", COMPONENT_NAME)
+    format!("const std::string& {}", COMPONENT_NAME)
 }
 pub fn component_name() -> CInstruction {
     COMPONENT_NAME.to_string()
@@ -182,9 +193,10 @@ pub fn my_signal_start() -> CInstruction {
 }
 
 pub const MY_TEMPLATE_NAME: &str = "myTemplateName";
+// By reference: read only inside assert-failure diagnostics.
 pub fn declare_my_template_name() -> CInstruction {
     format!(
-        "std::string {} = {}->componentMemory[{}].templateName",
+        "const std::string& {} = {}->componentMemory[{}].templateName",
         MY_TEMPLATE_NAME, CIRCOM_CALC_WIT, CTX_INDEX
     )
 }
@@ -200,9 +212,10 @@ pub fn my_template_name() -> CInstruction {
 
 
 pub const MY_COMPONENT_NAME: &str = "myComponentName";
+// By reference: no generated code reads this local; kept declared for diagnostics.
 pub fn declare_my_component_name() -> CInstruction {
     format!(
-        "std::string {} = {}->componentMemory[{}].componentName",
+        "const std::string& {} = {}->componentMemory[{}].componentName",
         MY_COMPONENT_NAME, CIRCOM_CALC_WIT, CTX_INDEX
     )
 }
